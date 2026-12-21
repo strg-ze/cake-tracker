@@ -1,8 +1,0 @@
-/* Tailwind: instead of writing CSS, you add small class names in the JSX,
-   like className="p-4 text-lg bg-pink-600". This one line loads it. */
-@import "tailwindcss";
-
-body {
-  /* System font: no font download, so it stays fast on old phones. */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}

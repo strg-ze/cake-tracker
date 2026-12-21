@@ -1,0 +1,36 @@
+// Fixed lists used around the app. They match the values the database
+// accepts (see supabase/migrations/0001_initial_schema.sql).
+
+// The normal path an order moves along. "cancelled" is kept separate
+// because it isn't a step: any order can be cancelled and restored.
+export const STATUSES = ["confirmed", "baking", "ready", "completed"];
+
+export const STATUS_LABEL = {
+  confirmed: "Confirmed",
+  baking: "Baking",
+  ready: "Ready",
+  completed: "Done",
+  cancelled: "Cancelled",
+};
+
+// The text on the big button that moves an order to the next status.
+export const NEXT_ACTION = {
+  confirmed: "Start baking",
+  baking: "Mark ready",
+  ready: "Picked up / delivered",
+  completed: null,
+};
+
+export const AREAS = ["Sagay Proper", "Bato"];
+
+export const CUSTOMER_TYPES = [
+  { value: "regular", label: "Regular" },
+  { value: "returning", label: "Returning" },
+  { value: "reseller", label: "Reseller" },
+];
+
+export const METHODS = [
+  { value: "cash", label: "Cash" },
+  { value: "gcash", label: "GCash" },
+  { value: "bank", label: "Bank" },
+];
