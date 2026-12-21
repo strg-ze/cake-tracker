@@ -5,14 +5,15 @@
 // type, phone, pickup/delivery, area and address; all can still be changed.
 //
 // Saving does 4 small steps: add or update the customer, add the order (the
-// database gives it its number, e.g. "24-07"), add the cakes, and add the
-// downpayment if there was one.
+// database also gives it a number, which is no longer shown), add the cakes,
+// and add the downpayment if there was one. Then it shows the box label.
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { supabase } from "../lib/supabase.js";
 import { addDays, dayLabel, peso, todayPH } from "../lib/dates.js";
 import { AREAS, CUSTOMER_TYPES, METHODS } from "../lib/constants.js";
 import Layout from "../components/Layout.jsx";
+import { boxLabels } from "../lib/labels.js";
 
 const CUSTOMER_FIELDS = "id, name, type, phone, fulfillment, area, address";
 
@@ -46,7 +47,7 @@ export default function NewOrderPage() {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [savedNo, setSavedNo] = useState(null);
+  const [savedNo, setSavedNo] = useState(null); // the box label after saving
 
   // Load cakes, prices and saved customers once, when the page opens.
   useEffect(() => {
@@ -175,7 +176,7 @@ export default function NewOrderPage() {
       if (custErr) throw custErr;
       setCustomers((prev) => [...prev.filter((c) => c.id !== customer.id), customer]);
 
-      // 2. The order. order_no is filled in by the database.
+      // 2. The order.
       const { data: order, error: orderErr } = await supabase
         .from("orders")
         .insert({
@@ -190,7 +191,7 @@ export default function NewOrderPage() {
           dedication: dedication.trim() || null,
           notes: notes.trim() || null,
         })
-        .select("id, order_no")
+        .select("id")
         .single();
       if (orderErr) throw orderErr;
 
@@ -216,7 +217,13 @@ export default function NewOrderPage() {
         if (payErr) throw payErr;
       }
 
-      setSavedNo(order.order_no);
+      // 5. Work out the box label ("M. Santos"), checking the other orders
+      // that day in case someone else has the same label.
+      const { data: sameDay } = await supabase
+        .from("orders")
+        .select("id, due_date, customers ( name )")
+        .eq("due_date", dueDate);
+      setSavedNo(boxLabels(sameDay ?? []).get(order.id) ?? name.trim());
     } catch (e) {
       setError(`Couldn't save: ${e.message ?? e}`);
     } finally {

@@ -28,6 +28,7 @@ src/pages/ProductsPage.jsx     products + prices (owner only)
 src/lib/profile.js             who is signed in (name, owner/helper)
 src/lib/supabase.js            the connection to Supabase
 src/lib/dates.js               date helpers in Philippine time, peso formatting
+src/lib/labels.js              box labels ("M. Santos")
 src/lib/constants.js           status names, delivery areas, customer types
 supabase/migrations/           database SQL (run in the Supabase SQL Editor)
 public/                        icons + manifest
@@ -37,10 +38,10 @@ vercel.json                    hosting setting for Vercel
 
 ## The screens
 
-- **Orders (`/`)**: three tiles at the top (orders due today, orders due this month, cakes in stock). Cancelled orders aren't counted. The stock tile stays at 0 until stock tracking is built. Under that are the status tabs (All, Confirmed, Baking, Ready, Done, Cancelled), with counts for the 3 days on screen. Then there are 3 day columns. ◀ / ▶ move by a day and **Today** jumps back. On a phone, swipe sideways between days. Each card shows the box number big, pickup/delivery, time, area, customer, cakes, design, total and balance. The dark button moves the order along (Start baking → Mark ready → Picked up / delivered), and ↩ undoes a step. **Cancel order** asks first. Cancelled orders are kept and only shown in the Cancelled tab, where **Restore order** brings them back. The screen refreshes itself every 30 seconds.
-- **New order (`/orders/new`)**: name, customer type, tap a flavor then a size (tap again for more cakes), day, morning/afternoon, pickup/delivery + area, design, and any payment received. After saving, it shows the order number huge so you can write it on the box.
+- **Orders (`/`)**: three tiles at the top (orders due today, orders due this month, cakes in stock). Cancelled orders aren't counted. The stock tile stays at 0 until stock tracking is built. Under that are the status tabs (All, Confirmed, Baking, Ready, Done, Cancelled), with counts for the 3 days on screen. Then there are 3 day columns. ◀ / ▶ move by a day and **Today** jumps back. On a phone, swipe sideways between days. Each card shows the box label (e.g. M. Santos) big, pickup/delivery, time, area, customer, cakes, design, total and balance. The dark button moves the order along (Start baking → Mark ready → Picked up / delivered), and ↩ undoes a step. **Cancel order** asks first. Cancelled orders are kept and only shown in the Cancelled tab, where **Restore order** brings them back. The screen refreshes itself every 30 seconds.
+- **New order (`/orders/new`)**: name, customer type, tap a flavor then a size (tap again for more cakes), day, morning/afternoon, pickup/delivery + area, design, and any payment received. After saving, it shows the box label huge so you can write it on the box.
   - **Saved customers:** start typing a name and matching customers drop down. Tap one and their type, phone, pickup/delivery, area and address are filled in, all still editable. Whatever is on the order when you save becomes their saved details for next time. A name that isn't on the list is saved as a new customer.
-- **Products (`/products`, owner only):** helpers don't see it in the menu, and the database blocks them anyway. **+ Add a product**: pick or type a flavor, type a size (`8"`, `Rectangle`, `Tray (70 pcs)`...), and enter the prices. If you leave Returning or Reseller empty, it uses the Regular price. Change a price and a **Save prices** button appears. **Hide** takes an item off the New order screen without deleting it, so old orders still show it. Tap a size name, or **Rename** next to a flavor, to fix its name.
+- **Products (`/products`, owner only):** helpers don't see it in the menu, and the database blocks them anyway. **+ Add a product**: pick or type a flavor, type a size (`8"`, `Rectangle`, `Tray (70 pcs)`...), and enter the prices. If you leave Returning or Reseller empty, it uses the Regular price. Change a price and a **Save prices** button appears. The search box filters by flavor or size (`ube 8`). **Hide** takes an item off the New order screen without deleting it, so old orders still show it. Tap a size name, or **Rename** next to a flavor, to fix its name.
 
 ## 1. Database: new SQL steps
 
@@ -94,6 +95,6 @@ The Vercel project is still set up for Next.js. Change three things:
 
 - **No server code.** Everything runs in the browser and talks straight to Supabase. Security comes from Supabase's Row Level Security rules, so signed-out people can't read anything even though the keys are in the app.
 - **No offline mode yet.** The app needs internet to load and save.
-- **Order numbers** are made by the database when an order is saved: the day of the pickup/delivery date + that day's count (`24-07`).
+- **Box labels:** each order is labelled with the customer's first initial and last name, e.g. `M. Santos` (`M. Dela Cruz` for Maria Clara Dela Cruz). This label is written on the box and shown big on each card. If two orders on the same day would get the same label, the one entered later gets a number (`M. Santos 2`), so a label never changes once written. The code is in `src/lib/labels.js`. The database still makes a number like `24-07` for each order, but it's not shown.
 - **Known limits:** orders can't be edited yet (fix mistakes in the Supabase Table Editor). Customers are matched by exact name. Saving is 4 separate steps, so a dropped connection mid-save can leave an order without its cakes.
 - **Colours are placeholders.** Change the variables at the top of `src/index.css`.

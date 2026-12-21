@@ -15,6 +15,7 @@ export default function ProductsPage() {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
   const [reload, setReload] = useState(0);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     supabase
@@ -40,6 +41,12 @@ export default function ProductsPage() {
 
   // Group the products by flavor, keeping the button order.
   const flavors = [...new Set(products.map((p) => p.flavor))];
+
+  // Search: show products whose flavor or size contains every typed word,
+  // so "ube 8" finds Ube de Leche 8" and Ube Cheese 8".
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const matchesSearch = (p) => words.every((w) => `${p.flavor} ${p.size}`.toLowerCase().includes(w));
+  const shownFlavors = flavors.filter((f) => products.some((p) => p.flavor === f && matchesSearch(p)));
 
   // Runs a save, then shows a message and reloads the list.
   async function run(steps, doneText) {
@@ -123,14 +130,23 @@ export default function ProductsPage() {
 
         <AddProduct flavors={flavors} onAdd={addProduct} />
 
-        {flavors.map((flavor) => (
+        <input
+          type="search"
+          className="input"
+          placeholder="Search products, e.g. ube 8"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {words.length > 0 && shownFlavors.length === 0 && <p className="muted">No products match “{search}”.</p>}
+
+        {shownFlavors.map((flavor) => (
           <section key={flavor} className="product-group">
             <div className="row center">
               <h2 className="grow">{flavor}</h2>
               <button className="link-btn" onClick={() => renameFlavor(flavor)}>Rename</button>
             </div>
             {products
-              .filter((p) => p.flavor === flavor)
+              .filter((p) => p.flavor === flavor && matchesSearch(p))
               .map((p) => (
                 <ProductRow
                   key={`${p.id}-${reload}`}

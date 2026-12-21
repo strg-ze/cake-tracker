@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase.js";
 import { addDays, dayLabel, monthName, monthRange, peso, timeLabel, todayPH } from "../lib/dates.js";
 import { NEXT_ACTION, STATUSES, STATUS_LABEL } from "../lib/constants.js";
 import Layout from "../components/Layout.jsx";
+import { boxLabels } from "../lib/labels.js";
 
 const DAYS_SHOWN = 3;
 const TABS = ["all", ...STATUSES, "cancelled"];
@@ -85,7 +86,7 @@ export default function BoardPage() {
   }, [today, refresh]);
 
   async function setStatus(order, status) {
-    if (status === "cancelled" && !window.confirm(`Cancel order ${order.order_no}?`)) return;
+    if (status === "cancelled" && !window.confirm(`Cancel the order for ${order.customers?.name ?? "this customer"}?`)) return;
     setBusyId(order.id);
     const { error } = await supabase.from("orders").update({ status }).eq("id", order.id);
     setBusyId(null);
@@ -96,6 +97,7 @@ export default function BoardPage() {
   }
 
   const days = Array.from({ length: DAYS_SHOWN }, (_, i) => addDays(start, i));
+  const labels = boxLabels(orders); // order id -> "M. Santos"
   const countFor = (t) =>
     t === "all" ? orders.filter((o) => o.status !== "cancelled").length : orders.filter((o) => o.status === t).length;
   const shown = (o) => (tab === "all" ? o.status !== "cancelled" : o.status === tab);
@@ -150,7 +152,7 @@ export default function BoardPage() {
               </h2>
               {dayOrders.length === 0 && <p className="muted empty">No orders</p>}
               {dayOrders.map((o) => (
-                <OrderCard key={o.id} order={o} busy={busyId === o.id} onStatus={setStatus} />
+                <OrderCard key={o.id} order={o} label={labels.get(o.id)} busy={busyId === o.id} onStatus={setStatus} />
               ))}
             </section>
           );
@@ -171,7 +173,7 @@ function Tile({ label, value, note }) {
 }
 
 // Order within a day: unfinished first, then morning before afternoon,
-// then exact time (if any), then order number.
+// then exact time (if any), then the order they were entered.
 function compareOrders(a, b) {
   const done = Number(a.status === "completed") - Number(b.status === "completed");
   if (done) return done;
@@ -179,10 +181,10 @@ function compareOrders(a, b) {
   if (slot) return slot;
   const time = (a.due_time ?? "99").localeCompare(b.due_time ?? "99");
   if (time) return time;
-  return a.order_no.localeCompare(b.order_no);
+  return a.id - b.id;
 }
 
-function OrderCard({ order: o, busy, onStatus }) {
+function OrderCard({ order: o, label, busy, onStatus }) {
   const total = o.order_items.reduce((sum, i) => sum + i.qty * Number(i.unit_price), 0);
   const paid = o.payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const balance = total - paid;
@@ -197,8 +199,8 @@ function OrderCard({ order: o, busy, onStatus }) {
     // The card's colour comes from its status: see .card.baking etc. in index.css
     <article className={`card ${o.status}`}>
       <div className="card-top">
-        {/* The number to write on the box. Big so it's easy to match. */}
-        <span className="order-no">{o.order_no}</span>
+        {/* What to write on the box. Big so it's easy to match. */}
+        <span className="order-no">{label}</span>
         <span className={`badge ${o.status}`}>{STATUS_LABEL[o.status]}</span>
       </div>
 
