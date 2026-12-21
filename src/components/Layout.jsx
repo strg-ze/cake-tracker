@@ -21,6 +21,10 @@ export default function Layout({ children }) {
           <PlusIcon />
           <span>New order</span>
         </NavLink>
+        <NavLink to="/stock" className="nav-item">
+          <BoxIcon />
+          <span>Stock</span>
+        </NavLink>
         {profile?.role === "owner" && (
           <NavLink to="/products" className="nav-item">
             <TagIcon />
@@ -54,6 +58,9 @@ const PlusIcon = () => (
 );
 const ExitIcon = () => (
   <Icon><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></Icon>
+);
+const BoxIcon = () => (
+  <Icon><path d="M3 7l9-4 9 4-9 4-9-4z" /><path d="M3 7v10l9 4 9-4V7M12 11v10" /></Icon>
 );
 const TagIcon = () => (
   <Icon><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="8.5" r="1.5" /></Icon>

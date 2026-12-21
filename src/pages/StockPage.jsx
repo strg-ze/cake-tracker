@@ -1,0 +1,166 @@
+// Stock: extra finished cakes on hand (for walk-ins and stand-ins).
+// Pre-order cakes don't go through here.
+//
+// Every tap saves one "stock movement" (+1 baked, -1 sold, ...). The count
+// shown is all movements added up (the inventory view in the database), so
+// it can't drift. Today's list at the bottom shows every tap, with Undo.
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase.js";
+import { useProfile } from "../lib/profile.js";
+import { todayPH } from "../lib/dates.js";
+import { WRITTEN_OFF_LABEL, REASON_LABEL } from "../lib/constants.js";
+import Layout from "../components/Layout.jsx";
+
+export default function StockPage() {
+  const profile = useProfile();
+  const isOwner = profile?.role === "owner";
+  const [products, setProducts] = useState([]); // { id, flavor, size, active }
+  const [qty, setQty] = useState({}); // product id -> on hand
+  const [log, setLog] = useState([]); // today's movements
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [reload, setReload] = useState(0);
+  const [today] = useState(todayPH);
+
+  useEffect(() => {
+    supabase
+      .from("products")
+      .select("id, flavor, size, active")
+      .order("sort_order")
+      .then(({ data, error }) => (error ? setError(error.message) : setProducts(data ?? [])));
+    supabase
+      .from("inventory")
+      .select("product_id, qty_on_hand")
+      .then(({ data }) => setQty(Object.fromEntries((data ?? []).map((r) => [r.product_id, r.qty_on_hand]))));
+    // Today's entries, newest first. "+08:00" = Philippine time.
+    supabase
+      .from("stock_movements")
+      .select("id, change, reason, created_at, created_by, products ( flavor, size ), profiles ( name )")
+      .gte("created_at", `${today}T00:00:00+08:00`)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => setLog(data ?? []));
+  }, [reload, today]);
+
+  async function move(product, change, reason) {
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.from("stock_movements").insert({ product_id: product.id, change, reason });
+    setBusy(false);
+    if (error) return setError(error.message);
+    setReload((n) => n + 1);
+  }
+
+  function fixCount(product) {
+    const now = qty[product.id] ?? 0;
+    const typed = window.prompt(`How many ${product.flavor} ${product.size} are really on hand?`, String(now));
+    if (typed === null) return;
+    const real = Number(typed);
+    if (!Number.isInteger(real) || real < 0) return setError("Type a whole number, like 3.");
+    if (real !== now) move(product, real - now, "adjusted");
+  }
+
+  async function undo(entry) {
+    setError(null);
+    const { error, count } = await supabase.from("stock_movements").delete({ count: "exact" }).eq("id", entry.id);
+    if (error) return setError(error.message);
+    // The database only lets you undo your own entries from the last day
+    // (the owner can undo any). If it refused, nothing was deleted.
+    if (count === 0) return setError("You can only undo your own entries from today.");
+    setReload((n) => n + 1);
+  }
+
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = products.filter(
+    (p) =>
+      (p.active || (qty[p.id] ?? 0) !== 0) &&
+      words.every((w) => `${p.flavor} ${p.size}`.toLowerCase().includes(w)),
+  );
+  const total = Object.values(qty).reduce((a, b) => a + b, 0);
+
+  return (
+    <Layout>
+      <main className="form">
+        <header className="page-header">
+          <h1>Stock</h1>
+          <span className="muted">{total} on hand</span>
+        </header>
+
+        {error && (
+          <p className="error-bar" onClick={() => setError(null)}>
+            {error} (tap to hide)
+          </p>
+        )}
+
+        <input
+          type="search"
+          className="input"
+          placeholder="Search, e.g. mango 8"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <div className="stock-list">
+          {shown.map((p) => {
+            const n = qty[p.id] ?? 0;
+            return (
+              <div key={p.id} className="stock-row">
+                <div className="row center">
+                  <span className="grow">
+                    <b>{p.flavor}</b> <span className="muted">{p.size}</span>
+                  </span>
+                  <span className={`stock-qty ${n === 0 ? "zero" : ""}`}>{n}</span>
+                </div>
+                <div className="row">
+                    <button disabled={busy} className="pill grow plus" onClick={() => move(p, 1, "baked")}>
+                      + Baked
+                    </button>
+                    <button disabled={busy || n <= 0} className="pill grow" onClick={() => move(p, -1, "sold")}>
+                      − Sold
+                    </button>
+                    {/* Off stock without a sale: spoiled, family, given away. */}
+                    <button disabled={busy || n <= 0} className="pill grow" onClick={() => move(p, -1, "written_off")}>
+                      − {WRITTEN_OFF_LABEL}
+                    </button>
+                </div>
+                {isOwner && (
+                  <button className="link-btn left" onClick={() => fixCount(p)}>
+                    Fix count
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <section className="product-group">
+          <h2>Today</h2>
+          {log.length === 0 && <p className="muted">Nothing yet today.</p>}
+          {log.map((m) => (
+            <div key={m.id} className="log-row">
+              <span className="grow small">
+                <span className="muted">
+                  {new Date(m.created_at).toLocaleTimeString("en-US", {
+                    timeZone: "Asia/Manila",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </span>{" "}
+                · {m.products?.flavor} {m.products?.size} ·{" "}
+                <b className={m.change > 0 ? "green" : "red"}>
+                  {REASON_LABEL[m.reason]} {m.change > 0 ? `+${m.change}` : m.change}
+                </b>
+                {m.profiles?.name ? <span className="muted"> · {m.profiles.name}</span> : null}
+              </span>
+              {(isOwner || m.created_by === profile?.id) && (
+                <button className="link-btn" onClick={() => undo(m)}>
+                  Undo
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      </main>
+    </Layout>
+  );
+}

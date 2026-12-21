@@ -34,3 +34,17 @@ export const METHODS = [
   { value: "gcash", label: "GCash" },
   { value: "bank", label: "Bank" },
 ];
+
+// The button for taking a cake off stock without a sale (spoiled, family,
+// given away). Change the words here and they change everywhere.
+export const WRITTEN_OFF_LABEL = "Written off";
+
+// Stock change reasons, as shown on screen.
+export const REASON_LABEL = {
+  baked: "Baked",
+  sold: "Sold",
+  spoiled: "Spoiled",
+  written_off: WRITTEN_OFF_LABEL,
+  adjusted: "Count fixed",
+  swapped: "Stand-in for an order",
+};
