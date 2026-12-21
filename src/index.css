@@ -224,3 +224,28 @@ a { color: inherit; text-decoration: none; }
 @media (min-width: 1150px) {
   .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
 }
+
+/* ---------- Products page ---------- */
+.ok-bar { background: #dcfce7; color: var(--green); padding: 12px; border-radius: var(--radius); }
+.center { align-items: center; }
+.link-btn { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 6px; }
+.ghost-btn.small { padding: 6px 12px; font-size: 0.875rem; }
+.product-group { background: var(--surface); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.product-group h2 { font-size: 1.1rem; }
+.product-row { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.hidden-product { opacity: 0.55; }
+.size-name { background: none; border: 0; text-align: left; font-weight: 700; font-size: 1.05rem; padding: 4px 0; }
+.price-input { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- Customer name suggestions (New order) ---------- */
+.suggest-wrap { position: relative; }
+.suggestions {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.12); overflow: hidden;
+}
+.suggestions button {
+  display: block; width: 100%; text-align: left; background: none; border: 0;
+  border-bottom: 1px solid var(--border); padding: 14px 12px; font-size: 1.05rem;
+}
+.suggestions li:last-child button { border-bottom: 0; }

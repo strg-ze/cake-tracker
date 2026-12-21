@@ -23,7 +23,9 @@ src/index.css                  all the styling (colours at the top)
 src/components/Layout.jsx      sidebar (laptop/tablet) / bottom bar (phone)
 src/pages/LoginPage.jsx        sign-in screen
 src/pages/BoardPage.jsx        Orders screen: tiles, status tabs, 3 day columns, cards
-src/pages/NewOrderPage.jsx     quick order entry
+src/pages/NewOrderPage.jsx     quick order entry (with saved-customer search)
+src/pages/ProductsPage.jsx     products + prices (owner only)
+src/lib/profile.js             who is signed in (name, owner/helper)
 src/lib/supabase.js            the connection to Supabase
 src/lib/dates.js               date helpers in Philippine time, peso formatting
 src/lib/constants.js           status names, delivery areas, customer types
@@ -37,12 +39,18 @@ vercel.json                    hosting setting for Vercel
 
 - **Orders (`/`)**: three tiles at the top (orders due today, orders due this month, cakes in stock). Cancelled orders aren't counted. The stock tile stays at 0 until stock tracking is built. Under that are the status tabs (All, Confirmed, Baking, Ready, Done, Cancelled), with counts for the 3 days on screen. Then there are 3 day columns. ◀ / ▶ move by a day and **Today** jumps back. On a phone, swipe sideways between days. Each card shows the box number big, pickup/delivery, time, area, customer, cakes, design, total and balance. The dark button moves the order along (Start baking → Mark ready → Picked up / delivered), and ↩ undoes a step. **Cancel order** asks first. Cancelled orders are kept and only shown in the Cancelled tab, where **Restore order** brings them back. The screen refreshes itself every 30 seconds.
 - **New order (`/orders/new`)**: name, customer type, tap a flavor then a size (tap again for more cakes), day, morning/afternoon, pickup/delivery + area, design, and any payment received. After saving, it shows the order number huge so you can write it on the box.
+  - **Saved customers:** start typing a name and matching customers drop down. Tap one and their type, phone, pickup/delivery, area and address are filled in, all still editable. Whatever is on the order when you save becomes their saved details for next time. A name that isn't on the list is saved as a new customer.
+- **Products (`/products`, owner only):** helpers don't see it in the menu, and the database blocks them anyway. **+ Add a product**: pick or type a flavor, type a size (`8"`, `Rectangle`, `Tray (70 pcs)`...), and enter the prices. If you leave Returning or Reseller empty, it uses the Regular price. Change a price and a **Save prices** button appears. **Hide** takes an item off the New order screen without deleting it, so old orders still show it. Tap a size name, or **Rename** next to a flavor, to fix its name.
 
-## 1. Database: one new SQL step
+## 1. Database: new SQL steps
 
-Your Supabase project already has `0001` and `0002`. Run **`supabase/migrations/0003_cancelled_status.sql`** once: Supabase > **SQL Editor > New query**, paste it in, then **Run**. Without it, the Cancel button gives an error.
+Your Supabase project already has `0001` and `0002`. Run these once each, in order: Supabase > **SQL Editor > New query**, paste it in, then **Run**.
 
-(Setting up a brand-new Supabase project? Run 0001, 0002 and 0003 in that order, turn off public sign-ups under Authentication > Sign In / Providers, add users under Authentication > Users, and make your mom the owner. Those steps are the same as before.)
+- **`0003_cancelled_status.sql`** adds the "cancelled" status. Without it, the Cancel button gives an error.
+- **`0004_real_products.sql`** swaps the made-up cakes for the real menu (first part). For now, Returning and Reseller get the same price as Regular. Change them later in the `prices` table (Supabase > Table Editor) or in this file. After this, add and edit products on the **Products** page in the app.
+- **`0005_customer_details.sql`** lets customers remember pickup/delivery, area and address.
+
+(Setting up a brand-new Supabase project? Run 0001 to 0005 in order, turn off public sign-ups under Authentication > Sign In / Providers, add users under Authentication > Users, and make your mom the owner. Those steps are the same as before.)
 
 ## 2. Run it on your computer
 

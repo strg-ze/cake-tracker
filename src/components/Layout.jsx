@@ -1,10 +1,13 @@
 // The frame around every signed-in page: a dark sidebar on a laptop/tablet,
 // which turns into a bar along the bottom on a phone (see .nav in index.css).
 // Only screens that exist are listed; Stock, POS and Reports get added later.
+// "Products" only shows for the owner.
 import { NavLink } from "react-router";
 import { supabase } from "../lib/supabase.js";
+import { useProfile } from "../lib/profile.js";
 
 export default function Layout({ children }) {
+  const profile = useProfile();
   return (
     <div className="app">
       <nav className="nav">
@@ -18,6 +21,12 @@ export default function Layout({ children }) {
           <PlusIcon />
           <span>New order</span>
         </NavLink>
+        {profile?.role === "owner" && (
+          <NavLink to="/products" className="nav-item">
+            <TagIcon />
+            <span>Products</span>
+          </NavLink>
+        )}
         <button onClick={() => supabase.auth.signOut()} className="nav-item nav-bottom">
           <ExitIcon />
           <span>Sign out</span>
@@ -45,4 +54,7 @@ const PlusIcon = () => (
 );
 const ExitIcon = () => (
   <Icon><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></Icon>
+);
+const TagIcon = () => (
+  <Icon><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="8.5" r="1.5" /></Icon>
 );

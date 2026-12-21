@@ -1,7 +1,10 @@
 // Quick order entry. Everything is big tap-buttons except the customer name,
 // theme and dedication. Aim: one order in about 30 seconds.
 //
-// Saving does 4 small steps: find-or-add the customer, add the order (the
+// Typing a name shows matching saved customers. Tapping one fills in their
+// type, phone, pickup/delivery, area and address; all can still be changed.
+//
+// Saving does 4 small steps: add or update the customer, add the order (the
 // database gives it its number, e.g. "24-07"), add the cakes, and add the
 // downpayment if there was one.
 import { useEffect, useState } from "react";
@@ -11,16 +14,21 @@ import { addDays, dayLabel, peso, todayPH } from "../lib/dates.js";
 import { AREAS, CUSTOMER_TYPES, METHODS } from "../lib/constants.js";
 import Layout from "../components/Layout.jsx";
 
+const CUSTOMER_FIELDS = "id, name, type, phone, fulfillment, area, address";
+
 export default function NewOrderPage() {
   // Data from the database
   const [products, setProducts] = useState([]); // { id, flavor, size, sort_order }
   const [prices, setPrices] = useState([]); // { product_id, customer_type, price }
-  const [customers, setCustomers] = useState([]); // { id, name, type }
+  const [customers, setCustomers] = useState([]); // { id, name, type, phone, fulfillment, area, address }
   const [today] = useState(todayPH);
 
   // The form
   const [name, setName] = useState("");
   const [custType, setCustType] = useState("regular");
+  const [phone, setPhone] = useState("");
+  const [customerId, setCustomerId] = useState(null); // set when a saved customer is picked
+  const [showMatches, setShowMatches] = useState(false);
   const [flavor, setFlavor] = useState(null); // flavor tapped, waiting for a size
   const [items, setItems] = useState([]); // { product, qty }
   const [dueDate, setDueDate] = useState(today);
@@ -54,7 +62,7 @@ export default function NewOrderPage() {
       .then(({ data }) => setPrices(data ?? []));
     supabase
       .from("customers")
-      .select("id, name, type")
+      .select(CUSTOMER_FIELDS)
       .order("name")
       .then(({ data }) => setCustomers(data ?? []));
   }, []);
@@ -70,11 +78,34 @@ export default function NewOrderPage() {
 
   const findCustomer = (n) => customers.find((c) => c.name.toLowerCase() === n.trim().toLowerCase());
 
-  // If the typed name matches a saved customer, use their customer type.
+  // Saved customers whose name contains what's typed (up to 6).
+  const typed = name.trim().toLowerCase();
+  const matches =
+    typed && !customerId ? customers.filter((c) => c.name.toLowerCase().includes(typed)).slice(0, 6) : [];
+
   function onNameChange(value) {
     setName(value);
-    const match = findCustomer(value);
-    if (match) setCustType(match.type);
+    setCustomerId(null); // typing again means it's not the picked customer anymore
+    setShowMatches(true);
+  }
+
+  // Fill the form with a saved customer's details. Everything stays editable.
+  function pickCustomer(c) {
+    setName(c.name);
+    setCustomerId(c.id);
+    setShowMatches(false);
+    setCustType(c.type);
+    setPhone(c.phone ?? "");
+    if (c.fulfillment) setFulfillment(c.fulfillment);
+    if (c.area) {
+      if (AREAS.includes(c.area)) {
+        setArea(c.area);
+      } else {
+        setArea("Other");
+        setOtherArea(c.area);
+      }
+    }
+    setAddress(c.address ?? "");
   }
 
   function addCake(product) {
@@ -96,6 +127,8 @@ export default function NewOrderPage() {
 
   function reset() {
     setName("");
+    setCustomerId(null);
+    setPhone("");
     setCustType("regular");
     setItems([]);
     setFlavor(null);
@@ -123,18 +156,24 @@ export default function NewOrderPage() {
     setError(null);
 
     try {
-      // 1. Customer: reuse if the name matches, otherwise add a new one.
-      let customer = findCustomer(name);
-      if (!customer) {
-        const { data, error } = await supabase
-          .from("customers")
-          .insert({ name: name.trim(), type: custType })
-          .select("id, name, type")
-          .single();
-        if (error) throw error;
-        customer = data;
-        setCustomers((prev) => [...prev, data]);
-      }
+      // 1. Customer: save their details as entered on this order, so next
+      // time they're filled in. Update the picked (or same-name) customer,
+      // otherwise add a new one.
+      const orderArea = area === "Other" ? otherArea.trim() || "Other" : area;
+      const details = {
+        name: name.trim(),
+        type: custType,
+        phone: phone.trim() || null,
+        fulfillment,
+        // Keep their saved address when this one is a pickup.
+        ...(fulfillment === "delivery" ? { area: orderArea, address: address.trim() || null } : {}),
+      };
+      const existing = customers.find((c) => c.id === customerId) ?? findCustomer(name);
+      const { data: customer, error: custErr } = existing
+        ? await supabase.from("customers").update(details).eq("id", existing.id).select(CUSTOMER_FIELDS).single()
+        : await supabase.from("customers").insert(details).select(CUSTOMER_FIELDS).single();
+      if (custErr) throw custErr;
+      setCustomers((prev) => [...prev.filter((c) => c.id !== customer.id), customer]);
 
       // 2. The order. order_no is filled in by the database.
       const { data: order, error: orderErr } = await supabase
@@ -145,7 +184,7 @@ export default function NewOrderPage() {
           time_slot: slot,
           due_time: exactTime || null,
           fulfillment,
-          area: fulfillment === "delivery" ? (area === "Other" ? otherArea.trim() || "Other" : area) : null,
+          area: fulfillment === "delivery" ? orderArea : null,
           address: fulfillment === "delivery" ? address.trim() || null : null,
           theme: theme.trim() || null,
           dedication: dedication.trim() || null,
@@ -214,21 +253,46 @@ export default function NewOrderPage() {
         </header>
 
         <Field label="Customer">
-          {/* <datalist> gives the name box a dropdown of saved customers. */}
-          <input
-            list="customer-names"
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            placeholder="Name (as on Messenger)"
-            className="input"
-            autoComplete="off"
-          />
-          <datalist id="customer-names">
-            {customers.map((c) => (
-              <option key={c.id} value={c.name} />
-            ))}
-          </datalist>
+          <div className="suggest-wrap">
+            <input
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              onFocus={() => setShowMatches(true)}
+              placeholder="Name (as on Messenger)"
+              className="input"
+              autoComplete="off"
+            />
+            {/* Matching saved customers. Tap one to fill in their details. */}
+            {showMatches && matches.length > 0 && (
+              <ul className="suggestions">
+                {matches.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => pickCustomer(c)}>
+                      <b>{c.name}</b>
+                      <span className="muted small">
+                        {" "}
+                        · {c.type}
+                        {c.area ? ` · ${c.area}` : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {customerId ? (
+            <p className="small green">Saved customer: details filled in below. Change anything you need.</p>
+          ) : (
+            name.trim() && matches.length === 0 && <p className="small muted">New customer: they'll be saved with this order.</p>
+          )}
           <Choice options={CUSTOMER_TYPES} value={custType} onChange={setCustType} />
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Phone (optional)"
+            className="input"
+          />
         </Field>
 
         {/* Cakes: tap a flavor, then a size. Repeat for more cakes. */}
