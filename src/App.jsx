@@ -9,6 +9,7 @@ import BoardPage from "./pages/BoardPage.jsx";
 import NewOrderPage from "./pages/NewOrderPage.jsx";
 import ProductsPage from "./pages/ProductsPage.jsx";
 import StockPage from "./pages/StockPage.jsx";
+import SellPage from "./pages/SellPage.jsx";
 
 export default function App() {
   // undefined = still checking, null = signed out, object = signed in
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <LoginPage />} />
         <Route path="/" element={page(<BoardPage />)} />
         <Route path="/orders/new" element={page(<NewOrderPage />)} />
+        <Route path="/sell" element={page(<SellPage />)} />
         <Route path="/stock" element={page(<StockPage />)} />
         <Route path="/products" element={page(<ProductsPage />)} />
         {/* Any other address goes home. */}

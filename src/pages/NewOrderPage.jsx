@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { supabase } from "../lib/supabase.js";
 import { addDays, dayLabel, peso, todayPH } from "../lib/dates.js";
-import { AREAS, CUSTOMER_TYPES, METHODS, RESELLER_MIN_TUBS, isTub } from "../lib/constants.js";
+import { AREAS, CUSTOMER_TYPES, METHODS, RESELLER_MIN_TUBS, TUBS_IN_PREORDERS, isTub } from "../lib/constants.js";
 import Layout from "../components/Layout.jsx";
 import { boxLabels } from "../lib/labels.js";
 
@@ -56,7 +56,11 @@ export default function NewOrderPage() {
       .select("id, flavor, size, sort_order")
       .eq("active", true)
       .order("sort_order")
-      .then(({ data, error }) => (error ? setError(error.message) : setProducts(data ?? [])));
+      .then(({ data, error }) => {
+        if (error) return setError(error.message);
+        // Tubs are sold on the Sell screen, unless TUBS_IN_PREORDERS is on.
+        setProducts((data ?? []).filter((p) => TUBS_IN_PREORDERS || !isTub(p)));
+      });
     supabase
       .from("prices")
       .select("product_id, customer_type, price")
@@ -267,7 +271,7 @@ export default function NewOrderPage() {
     <Layout>
       <main className="form">
         <header className="page-header">
-          <h1>New order</h1>
+          <h1>Pre-order</h1>
         </header>
 
         <Field label="Customer">

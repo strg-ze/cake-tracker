@@ -1,5 +1,5 @@
 // Products and prices (owner only). Add a cake, change its 3 prices,
-// rename it, or hide it from the New order screen.
+// rename it, or hide it from the Pre-order and Sell screens.
 // Hiding is used instead of deleting, so old orders keep showing their cake.
 // The database also blocks helpers from changing anything here.
 import { useEffect, useState } from "react";

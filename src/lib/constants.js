@@ -56,3 +56,8 @@ export const RESELLER_MIN_TUBS = 10;
 export function isTub(product) {
   return product.size === "Tub" || product.size === "750 ml" || product.size === "Kraft (10 pcs)";
 }
+
+// Tubs are sold in-store on the Sell screen, and can also be pre-ordered
+// (e.g. a reseller ordering 10 for Friday). Set to false to hide tubs
+// from the Pre-order screen.
+export const TUBS_IN_PREORDERS = true;
