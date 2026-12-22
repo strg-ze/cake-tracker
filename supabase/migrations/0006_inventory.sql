@@ -13,7 +13,8 @@ alter table stock_movements drop constraint stock_movements_reason_check;
 alter table stock_movements add constraint stock_movements_reason_check
   check (reason in ('baked', 'sold', 'adjusted', 'spoiled', 'written_off', 'swapped'));
 
--- 2. Why an order needs a fresh bake, e.g. "Its cake went to M. Santos".
+-- 2. Note for the stand-in feature. That feature was removed, so the app
+--    doesn't use this column anymore. It's harmless to leave.
 alter table orders add column if not exists fresh_bake_reason text;
 
 -- 3. Undo: anyone may delete a stock entry they made themselves within the

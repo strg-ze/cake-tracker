@@ -1,4 +1,4 @@
-// Stock: extra finished cakes on hand (for walk-ins and stand-ins).
+// Stock: extra finished cakes on hand (for walk-ins).
 // Pre-order cakes don't go through here.
 //
 // Two tabs: Tubs and Big cakes. "Add baked cakes" opens a list where you

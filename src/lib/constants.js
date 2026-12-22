@@ -46,7 +46,7 @@ export const REASON_LABEL = {
   spoiled: "Spoiled",
   written_off: WRITTEN_OFF_LABEL,
   adjusted: "Count fixed",
-  swapped: "Stand-in for an order",
+  swapped: "Swapped",
 };
 
 // Resellers must order at least this many tubs (assorted flavors).

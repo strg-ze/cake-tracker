@@ -10,7 +10,6 @@ import { addDays, dayLabel, monthName, monthRange, peso, timeLabel, todayPH } fr
 import { NEXT_ACTION, STATUSES, STATUS_LABEL } from "../lib/constants.js";
 import Layout from "../components/Layout.jsx";
 import { boxLabels } from "../lib/labels.js";
-import StandInDialog from "../components/StandInDialog.jsx";
 
 const DAYS_SHOWN = 3;
 const TABS = ["all", ...STATUSES, "cancelled"];
@@ -19,9 +18,9 @@ const TABS = ["all", ...STATUSES, "cancelled"];
 // follow the links between tables, so one request brings back everything a card needs.
 const ORDER_FIELDS = `
   id, order_no, due_date, time_slot, due_time, fulfillment, area, address,
-  theme, dedication, notes, status, needs_fresh_bake, fresh_bake_reason,
+  theme, dedication, notes, status,
   customers ( name, type ),
-  order_items ( qty, unit_price, product_id, products ( flavor, size ) ),
+  order_items ( qty, unit_price, products ( flavor, size ) ),
   payments ( amount )
 `;
 
@@ -34,7 +33,6 @@ export default function BoardPage() {
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null); // order whose button is saving
   const [refresh, setRefresh] = useState(0);
-  const [standInFor, setStandInFor] = useState(null); // order getting a stand-in cake
 
   // Refresh every 30 seconds so the helper's tablet sees new orders too.
   useEffect(() => {
@@ -90,11 +88,6 @@ export default function BoardPage() {
   async function setStatus(order, status) {
     if (status === "cancelled" && !window.confirm(`Cancel the order for ${order.customers?.name ?? "this customer"}?`)) return;
     const changes = { status };
-    // An order that lost its cake to a stand-in is fixed once it's Ready again.
-    if (status === "ready" && order.needs_fresh_bake && order.status !== "completed") {
-      changes.needs_fresh_bake = false;
-      changes.fresh_bake_reason = null;
-    }
     setBusyId(order.id);
     const { error } = await supabase.from("orders").update(changes).eq("id", order.id);
     setBusyId(null);
@@ -104,21 +97,6 @@ export default function BoardPage() {
     if (status === "cancelled" || order.status === "cancelled") setRefresh((n) => n + 1);
   }
 
-  // A picked-up order got a cake from stock; the fresh cake is now baked,
-  // so it goes into stock and the flag is cleared.
-  async function freshBaked(order) {
-    setBusyId(order.id);
-    setError(null);
-    const { error } = await supabase.from("stock_movements").insert(
-      order.order_items.map((i) => ({ product_id: i.product_id, change: i.qty, reason: "baked", order_id: order.id })),
-    );
-    const { error: err2 } = error
-      ? { error }
-      : await supabase.from("orders").update({ needs_fresh_bake: false, fresh_bake_reason: null }).eq("id", order.id);
-    setBusyId(null);
-    if (err2) return setError(err2.message);
-    setRefresh((n) => n + 1);
-  }
 
   const days = Array.from({ length: DAYS_SHOWN }, (_, i) => addDays(start, i));
   const labels = boxLabels(orders); // order id -> "M. Santos"
@@ -182,8 +160,6 @@ export default function BoardPage() {
                   label={labels.get(o.id)}
                   busy={busyId === o.id}
                   onStatus={setStatus}
-                  onStandIn={() => setStandInFor(o)}
-                  onFreshBaked={freshBaked}
                 />
               ))}
             </section>
@@ -191,17 +167,6 @@ export default function BoardPage() {
         })}
       </div>
 
-      {standInFor && (
-        <StandInDialog
-          order={standInFor}
-          label={labels.get(standInFor.id)}
-          onClose={() => setStandInFor(null)}
-          onDone={() => {
-            setStandInFor(null);
-            setRefresh((n) => n + 1);
-          }}
-        />
-      )}
     </Layout>
   );
 }
@@ -228,7 +193,7 @@ function compareOrders(a, b) {
   return a.id - b.id;
 }
 
-function OrderCard({ order: o, label, busy, onStatus, onStandIn, onFreshBaked }) {
+function OrderCard({ order: o, label, busy, onStatus }) {
   const total = o.order_items.reduce((sum, i) => sum + i.qty * Number(i.unit_price), 0);
   const paid = o.payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const balance = total - paid;
@@ -241,7 +206,7 @@ function OrderCard({ order: o, label, busy, onStatus, onStandIn, onFreshBaked })
 
   return (
     // The card's colour comes from its status: see .card.baking etc. in index.css
-    <article className={`card ${o.status} ${o.needs_fresh_bake ? "flagged" : ""}`}>
+    <article className={`card ${o.status}`}>
       <div className="card-top">
         {/* What to write on the box. Big so it's easy to match. */}
         <span className="order-no">{label}</span>
@@ -280,18 +245,6 @@ function OrderCard({ order: o, label, busy, onStatus, onStandIn, onFreshBaked })
       {o.theme && <p className="small">Theme: {o.theme}</p>}
       {o.dedication && <p className="small italic">“{o.dedication}”</p>}
       {o.notes && <p className="small muted">Note: {o.notes}</p>}
-      {o.needs_fresh_bake && (
-        <div className="fresh-bake">
-          <p className="small bold red">Needs a fresh bake</p>
-          {o.fresh_bake_reason && <p className="small">{o.fresh_bake_reason}</p>}
-          {/* Stock stand-in: the order is done, the fresh cake goes to stock. */}
-          {o.status === "completed" && (
-            <button disabled={busy} className="next-btn" onClick={() => onFreshBaked(o)}>
-              Fresh cake baked → stock
-            </button>
-          )}
-        </div>
-      )}
 
       <div className="total-row">
         <span>Total</span>
@@ -310,7 +263,9 @@ function OrderCard({ order: o, label, busy, onStatus, onStandIn, onFreshBaked })
             aria-label={`Move back to ${STATUS_LABEL[prev]}`}
             title={`Back to ${STATUS_LABEL[prev]}`}
           >
-            ↩
+            {/* Moves the order back a step, e.g. a cake handed to someone
+                else goes from Ready back to Baking. */}
+            ↩ {STATUS_LABEL[prev]}
           </button>
         )}
         {next && (
@@ -320,11 +275,6 @@ function OrderCard({ order: o, label, busy, onStatus, onStandIn, onFreshBaked })
         )}
         {o.status === "completed" && <span className="done-label">✓ Done</span>}
       </div>
-      {(o.status === "confirmed" || o.status === "baking") && (
-        <button disabled={busy} onClick={onStandIn} className="standin-btn">
-          Customer is here, cake not ready: give a stand-in
-        </button>
-      )}
       {!isCancelled && o.status !== "completed" && (
         <button disabled={busy} onClick={() => onStatus(o, "cancelled")} className="cancel-btn">
           Cancel order
