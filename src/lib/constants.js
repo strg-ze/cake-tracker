@@ -61,3 +61,14 @@ export function isTub(product) {
 // (e.g. a reseller ordering 10 for Friday). Set to false to hide tubs
 // from the Pre-order screen.
 export const TUBS_IN_PREORDERS = true;
+
+// Usernames: Supabase logins need an email, so a username like "andrea" is
+// turned into "andrea@staff.andreascakes.app" behind the scenes. No emails
+// are ever sent there. When creating a user in Supabase, use this same
+// ending. Typing something with "@" logs in with that email as-is.
+export const USERNAME_DOMAIN = "staff.andreascakes.app";
+
+export function loginEmail(typed) {
+  const u = typed.trim().toLowerCase();
+  return u.includes("@") ? u : `${u}@${USERNAME_DOMAIN}`;
+}

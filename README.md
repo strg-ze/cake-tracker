@@ -66,6 +66,24 @@ Don't re-run `0004` now that you edit products in the app. It would reset prices
 
 (Setting up a brand-new Supabase project? Run 0001 to 0007 in order, turn off public sign-ups under Authentication > Sign In / Providers, add users under Authentication > Users, and make your mom the owner. Those steps are the same as before.)
 
+## Logins (usernames)
+
+People sign in with a **username** and password. Supabase needs an email for every account, so the app quietly turns the username `andrea` into `andrea@staff.andreascakes.app`. No email is ever sent there. If you type something with an `@`, it's used as a normal email, so old email logins keep working. The ending is set in `USERNAME_DOMAIN` in `src/lib/constants.js`.
+
+**Add a user** (your mom, the helper):
+1. Supabase > **Authentication > Users > Add user > Create new user**.
+2. Email: the username + `@staff.andreascakes.app`, e.g. `andrea@staff.andreascakes.app`. Password: whatever she'll type. Tick **Auto Confirm User**, since no confirmation email could arrive anyway.
+3. To make someone the owner, run this in the **SQL Editor**:
+   ```sql
+   update profiles set role = 'owner', name = 'Andrea'
+   where id = (select id from auth.users where email = 'andrea@staff.andreascakes.app');
+   ```
+   Everyone else stays a helper. You can also set a nicer `name` for the helper the same way, without the role part.
+
+**Keep sign-ups off:** **Authentication > Sign In / Providers**, then make sure **Allow new users to sign up** is turned off. If it's on, anyone who finds the app's address could make their own account and see every order.
+
+**Forgot password:** there's no reset email for username accounts. Go to **Authentication > Users**, click the user, and set a new password there.
+
 ## 2. Run it on your computer
 
 You need Node.js 20 or newer.
