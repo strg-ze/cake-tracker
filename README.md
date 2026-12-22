@@ -41,7 +41,8 @@ vercel.json                    hosting setting for Vercel
 ## The screens
 
 - **Orders (`/`)**: three tiles at the top (orders due today, orders due this month, cakes in stock). Cancelled orders aren't counted. Under that are the status tabs (All, Confirmed, Baking, Ready, Done, Cancelled), with counts for the 3 days on screen. Then there are 3 day columns. ◀ / ▶ move by a day and **Today** jumps back. On a phone, swipe sideways between days. Each card shows the box label (e.g. M. Santos) big, pickup/delivery, time, area, customer, cakes, design, total and balance. The dark button moves the order along (Start baking → Mark ready → Picked up / delivered), and ↩ undoes a step. **Cancel order** asks first. Cancelled orders are kept and only shown in the Cancelled tab, where **Restore order** brings them back. The screen refreshes itself every 30 seconds.
-- **New order (`/orders/new`)**: name, customer type, tap a flavor then a size (tap again for more cakes), day, morning/afternoon, pickup/delivery + area, design, and any payment received. After saving, it shows the box label huge so you can write it on the box.
+- **New order (`/orders/new`)**: name, customer type, tap a flavor then a size (items with only one size, like the tubs, are added in one tap; tap again for more), day, morning/afternoon, pickup/delivery + area, design, and any payment received. After saving, it shows the box label huge so you can write it on the box.
+  - **Reseller reminder:** a reseller order with fewer than 10 tubs shows a yellow reminder. It doesn't block saving. Tubs are items sized `Tub`, plus Brazos 750 ml and Revel Bar Kraft (10 pcs) (see `isTub` in `src/lib/constants.js`).
   - **Saved customers:** start typing a name and matching customers drop down. Tap one and their type, phone, pickup/delivery, area and address are filled in, all still editable. Whatever is on the order when you save becomes their saved details for next time. A name that isn't on the list is saved as a new customer.
 - **Stock (`/stock`):** extra finished cakes on hand, for walk-ins and stand-ins. Pre-order cakes don't go through stock. Each cake row has **+ Baked**, **− Sold** and **− Written off** (spoiled, eaten by family, given away). The owner also gets **Fix count**, for when the real number is different. Each tap is saved as one entry, and the count is all entries added up. The **Today** list shows every tap with who did it. **Undo** removes your own entry from today; the owner can undo any entry. Once the POS is built, walk-in sales will take cakes off stock by themselves.
 - **Stand-in cakes:** a Confirmed or Baking card has *Customer is here, cake not ready: give a stand-in*. Pick a cake **from stock** or **from another customer's Ready order**.
@@ -57,8 +58,11 @@ Your Supabase project already has `0001` and `0002`. Run these once each, in ord
 - **`0004_real_products.sql`** swaps the made-up cakes for the real menu (first part). For now, Returning and Reseller get the same price as Regular. Change them later in the `prices` table (Supabase > Table Editor) or in this file. After this, add and edit products on the **Products** page in the app.
 - **`0005_customer_details.sql`** lets customers remember pickup/delivery, area and address.
 - **`0006_inventory.sql`** adds the stock features: the Written off reason, the stand-in note, and Undo for helpers.
+- **`0007_cakes_in_a_tub.sql`** adds the Cakes in a Tub items with regular and reseller prices. It only adds items. Your Products page edits aren't overwritten, and the big cakes aren't touched.
 
-(Setting up a brand-new Supabase project? Run 0001 to 0006 in order, turn off public sign-ups under Authentication > Sign In / Providers, add users under Authentication > Users, and make your mom the owner. Those steps are the same as before.)
+Don't re-run `0004` now that you edit products in the app. It would reset prices and hide anything that isn't in its list.
+
+(Setting up a brand-new Supabase project? Run 0001 to 0007 in order, turn off public sign-ups under Authentication > Sign In / Providers, add users under Authentication > Users, and make your mom the owner. Those steps are the same as before.)
 
 ## 2. Run it on your computer
 

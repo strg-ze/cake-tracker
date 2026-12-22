@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { supabase } from "../lib/supabase.js";
 import { addDays, dayLabel, peso, todayPH } from "../lib/dates.js";
-import { AREAS, CUSTOMER_TYPES, METHODS } from "../lib/constants.js";
+import { AREAS, CUSTOMER_TYPES, METHODS, RESELLER_MIN_TUBS, isTub } from "../lib/constants.js";
 import Layout from "../components/Layout.jsx";
 import { boxLabels } from "../lib/labels.js";
 
@@ -76,6 +76,17 @@ export default function NewOrderPage() {
     return p ? Number(p.price) : 0;
   }
   const total = items.reduce((sum, i) => sum + i.qty * priceOf(i.product.id), 0);
+  const tubCount = items.filter((i) => isTub(i.product)).reduce((sum, i) => sum + i.qty, 0);
+  // Reminder only (saving still works): resellers need at least 10 tubs.
+  const tubsShort = custType === "reseller" && tubCount > 0 && tubCount < RESELLER_MIN_TUBS;
+
+  // Tap a flavor: if it comes in only one size (like the tubs), add it
+  // straight away; otherwise show its sizes.
+  function tapFlavor(f) {
+    const sizes = products.filter((p) => p.flavor === f);
+    if (sizes.length === 1) return addCake(sizes[0]);
+    setFlavor(flavor === f ? null : f);
+  }
 
   const findCustomer = (n) => customers.find((c) => c.name.toLowerCase() === n.trim().toLowerCase());
 
@@ -309,8 +320,14 @@ export default function NewOrderPage() {
           )}
           <div className="grid-2">
             {flavors.map((f) => (
-              <button key={f} onClick={() => setFlavor(flavor === f ? null : f)} className={`pill ${flavor === f ? "on" : ""}`}>
+              <button key={f} onClick={() => tapFlavor(f)} className={`pill ${flavor === f ? "on" : ""}`}>
                 {f}
+                {/* One size only: show it and its price on the button itself. */}
+                {products.filter((p) => p.flavor === f).length === 1 && (
+                  <span className="pill-sub">
+                    {products.find((p) => p.flavor === f).size} · {peso(priceOf(products.find((p) => p.flavor === f).id))}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -343,6 +360,12 @@ export default function NewOrderPage() {
             </div>
           ))}
         </Field>
+
+        {tubsShort && (
+          <p className="warn-bar">
+            Resellers need at least {RESELLER_MIN_TUBS} tubs. This order has {tubCount}. You can still save it.
+          </p>
+        )}
 
         {/* Date: the next 7 days as buttons, or any date with the picker. */}
         <Field label="Pickup / delivery day">
