@@ -279,3 +279,8 @@ a { color: inherit; text-decoration: none; }
 .price-view { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .price-view > span { display: flex; flex-direction: column; }
 .product-row.editing { background: var(--bg); border-radius: 12px; padding: 10px; border-top: 0; }
+
+.today-list summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+.today-list summary::-webkit-details-marker { display: none; }
+.today-list summary::after { content: "▾"; font-size: 1.2rem; color: var(--muted); }
+.today-list[open] summary::after { content: "▴"; }

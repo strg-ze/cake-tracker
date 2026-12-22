@@ -41,7 +41,7 @@ export default function StockPage() {
     // Today's entries, newest first. "+08:00" = Philippine time.
     supabase
       .from("stock_movements")
-      .select("id, change, reason, created_at, created_by, products ( flavor, size ), profiles ( name )")
+      .select("id, change, reason, created_at, created_by, sale_id, products ( flavor, size ), profiles ( name )")
       .gte("created_at", `${today}T00:00:00+08:00`)
       .order("created_at", { ascending: false })
       .then(({ data }) => setLog(data ?? []));
@@ -84,15 +84,32 @@ export default function StockPage() {
     if (real !== now) move(product, real - now, "adjusted");
   }
 
-  async function undo(entry) {
+  // Entries you're allowed to undo: your own (the owner: anyone's), and not
+  // ones made by a Sell-screen sale (the sale itself would stay recorded).
+  const canUndo = (m) => !m.sale_id && (isOwner || m.created_by === profile?.id);
+
+  // "Undo all today": every entry from today you're allowed to undo.
+  const undoable = log.filter(canUndo);
+
+  function undoAll() {
+    const who = isOwner ? "everyone's" : "your";
+    if (!window.confirm(`Undo all ${undoable.length} of ${who} stock changes from today? This can't be taken back.`)) return;
+    undo(undoable);
+  }
+
+  async function undo(entries) {
     setError(null);
-    const { error, count } = await supabase.from("stock_movements").delete({ count: "exact" }).eq("id", entry.id);
+    setBusy(true);
+    const ids = entries.map((m) => m.id);
+    const { error, count } = await supabase.from("stock_movements").delete({ count: "exact" }).in("id", ids);
+    setBusy(false);
     if (error) return setError(error.message);
     // The database only lets you undo your own entries from the last day
     // (the owner can undo any). If it refused, nothing was deleted.
     if (count === 0) return setError("You can only undo your own entries from today.");
     setReload((n) => n + 1);
   }
+
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = products.filter(
@@ -219,9 +236,18 @@ export default function StockPage() {
           </div>
         )}
 
-        <section className="product-group">
-          <h2>Today</h2>
+        {/* Today's changes: a fold-out list (<details> opens/closes on tap, no code needed). */}
+        <details className="product-group today-list">
+          <summary>
+            <h2>Today&apos;s changes ({log.length})</h2>
+          </summary>
           {log.length === 0 && <p className="muted">Nothing yet today.</p>}
+          {undoable.length > 0 && (
+            // Undo all: clears today's stock changes in one go (asks first).
+            <button className="big-btn outline" disabled={busy} onClick={undoAll}>
+              ↩ Undo all today ({undoable.length})
+            </button>
+          )}
           {log.map((m) => (
             <div key={m.id} className="log-row">
               <span className="grow small">
@@ -238,14 +264,14 @@ export default function StockPage() {
                 </b>
                 {m.profiles?.name ? <span className="muted"> · {m.profiles.name}</span> : null}
               </span>
-              {(isOwner || m.created_by === profile?.id) && (
-                <button className="link-btn" onClick={() => undo(m)}>
+              {canUndo(m) && (
+                <button className="link-btn" onClick={() => undo([m])}>
                   Undo
                 </button>
               )}
             </div>
           ))}
-        </section>
+        </details>
       </main>
     </Layout>
   );
