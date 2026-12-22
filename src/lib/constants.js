@@ -51,10 +51,10 @@ export const REASON_LABEL = {
 
 // Resellers must order at least this many tubs (assorted flavors).
 export const RESELLER_MIN_TUBS = 10;
-// Which products count as a tub: size "Tub", plus Brazos 750 ml and
-// Revel Bar 10 pcs, which are on the tub price list too.
+// Each product is a big cake or a tub (products.category, see migration 0008).
+// It's picked when the product is added and doesn't change on rename.
 export function isTub(product) {
-  return product.size === "Tub" || product.size === "750 ml" || product.size === "Kraft (10 pcs)";
+  return product.category === "tub";
 }
 
 // Tubs are sold in-store on the Sell screen, and can also be pre-ordered

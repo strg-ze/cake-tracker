@@ -31,7 +31,7 @@ export default function StockPage() {
   useEffect(() => {
     supabase
       .from("products")
-      .select("id, flavor, size, active")
+      .select("id, flavor, size, category, active")
       .order("sort_order")
       .then(({ data, error }) => (error ? setError(error.message) : setProducts(data ?? [])));
     supabase

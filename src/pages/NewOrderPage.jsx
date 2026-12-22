@@ -53,7 +53,7 @@ export default function NewOrderPage() {
   useEffect(() => {
     supabase
       .from("products")
-      .select("id, flavor, size, sort_order")
+      .select("id, flavor, size, category, sort_order")
       .eq("active", true)
       .order("sort_order")
       .then(({ data, error }) => {

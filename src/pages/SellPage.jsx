@@ -26,7 +26,7 @@ export default function SellPage() {
   useEffect(() => {
     supabase
       .from("products")
-      .select("id, flavor, size")
+      .select("id, flavor, size, category")
       .eq("active", true)
       .order("sort_order")
       .then(({ data, error }) => (error ? setError(error.message) : setProducts(data ?? [])));

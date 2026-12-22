@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
 import { useProfile } from "../lib/profile.js";
-import { CUSTOMER_TYPES } from "../lib/constants.js";
+import { CUSTOMER_TYPES, isTub } from "../lib/constants.js";
 import { peso } from "../lib/dates.js";
 import Layout from "../components/Layout.jsx";
 
@@ -19,11 +19,12 @@ export default function ProductsPage() {
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null); // the product being edited
+  const [tab, setTab] = useState("tubs"); // "tubs" or "cakes", like the Stock page
 
   useEffect(() => {
     supabase
       .from("products")
-      .select("id, flavor, size, active, sort_order")
+      .select("id, flavor, size, category, active, sort_order")
       .order("sort_order")
       .then(({ data, error }) => (error ? setError(error.message) : setProducts(data ?? [])));
     supabase
@@ -48,7 +49,8 @@ export default function ProductsPage() {
   // Search: show products whose flavor or size contains every typed word,
   // so "ube 8" finds Ube de Leche 8" and Ube Cheese 8".
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const matchesSearch = (p) => words.every((w) => `${p.flavor} ${p.size}`.toLowerCase().includes(w));
+  const inTab = (p) => (tab === "tubs" ? isTub(p) : !isTub(p));
+  const matchesSearch = (p) => inTab(p) && words.every((w) => `${p.flavor} ${p.size}`.toLowerCase().includes(w));
   const shownFlavors = flavors.filter((f) => products.some((p) => p.flavor === f && matchesSearch(p)));
 
   // Runs a save, then shows a message and reloads the list.
@@ -102,6 +104,7 @@ export default function ProductsPage() {
   }
 
   async function addProduct({ flavor, size, values }) {
+    const category = tab === "tubs" ? "tub" : "cake";
     // New sizes go after the flavor's other sizes; new flavors go last.
     const same = products.filter((p) => p.flavor === flavor);
     const maxAll = Math.max(0, ...products.map((p) => p.sort_order));
@@ -110,7 +113,7 @@ export default function ProductsPage() {
     setError(null);
     const { data, error } = await supabase
       .from("products")
-      .insert({ flavor, size, sort_order })
+      .insert({ flavor, size, sort_order, category })
       .select("id, flavor, size")
       .single();
     if (error) {
@@ -132,7 +135,22 @@ export default function ProductsPage() {
         {error && <p className="error-bar" onClick={() => setError(null)}>{error} (tap to hide)</p>}
         {message && <p className="ok-bar" onClick={() => setMessage(null)}>{message}</p>}
 
-        <AddProduct flavors={flavors} onAdd={addProduct} />
+        <div className="tabs">
+          <button className={`tab ${tab === "tubs" ? "on" : ""}`} onClick={() => setTab("tubs")}>
+            Tubs ({products.filter(isTub).length})
+          </button>
+          <button className={`tab ${tab === "cakes" ? "on" : ""}`} onClick={() => setTab("cakes")}>
+            Big cakes ({products.filter((p) => !isTub(p)).length})
+          </button>
+        </div>
+
+        {/* key={tab} resets the form when switching tabs. */}
+        <AddProduct
+          key={tab}
+          isTubTab={tab === "tubs"}
+          flavors={[...new Set(products.filter(inTab).map((p) => p.flavor))]}
+          onAdd={addProduct}
+        />
 
         <input
           type="search"
@@ -256,17 +274,18 @@ function PriceInputs({ values, onChange }) {
   );
 }
 
-function AddProduct({ flavors, onAdd }) {
+// Adds to the tab you're on: a tub on the Tubs tab, a big cake on Big cakes.
+function AddProduct({ isTubTab, flavors, onAdd }) {
   const empty = { regular: "", returning: "", reseller: "" };
   const [open, setOpen] = useState(false);
   const [flavor, setFlavor] = useState("");
-  const [size, setSize] = useState("");
+  const [size, setSize] = useState(isTubTab ? "Tub" : "");
   const [values, setValues] = useState(empty);
 
   if (!open) {
     return (
       <button className="big-btn primary" onClick={() => setOpen(true)}>
-        + Add a product
+        + Add a {isTubTab ? "tub" : "big cake"}
       </button>
     );
   }
@@ -281,19 +300,19 @@ function AddProduct({ flavors, onAdd }) {
     };
     const ok = await onAdd({ flavor: flavor.trim(), size: size.trim(), values: filled });
     if (ok) {
-      setSize("");
+      setSize(isTubTab ? "Tub" : "");
       setValues(empty);
     }
   }
 
   return (
     <form className="product-group" onSubmit={submit}>
-      <h2>Add a product</h2>
+      <h2>Add a {isTubTab ? "tub" : "big cake"}</h2>
       <input
         list="flavor-names"
         required
         className="input"
-        placeholder="Flavor, e.g. Mango (pick one to add a new size)"
+        placeholder={isTubTab ? "Name, e.g. Yema Cake" : "Flavor, e.g. Mango (pick one to add a new size)"}
         value={flavor}
         onChange={(e) => setFlavor(e.target.value)}
       />
