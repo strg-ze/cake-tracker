@@ -72,3 +72,6 @@ export function loginEmail(typed) {
   const u = typed.trim().toLowerCase();
   return u.includes("@") ? u : `${u}@${USERNAME_DOMAIN}`;
 }
+
+// Only the owner sees the Summary page. Set to false to show it to helpers too.
+export const SUMMARY_OWNER_ONLY = true;

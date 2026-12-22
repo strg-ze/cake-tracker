@@ -5,6 +5,7 @@
 import { NavLink } from "react-router";
 import { supabase } from "../lib/supabase.js";
 import { useProfile } from "../lib/profile.js";
+import { SUMMARY_OWNER_ONLY } from "../lib/constants.js";
 
 export default function Layout({ children }) {
   const profile = useProfile();
@@ -29,6 +30,12 @@ export default function Layout({ children }) {
           <BoxIcon />
           <span>Stock</span>
         </NavLink>
+        {(!SUMMARY_OWNER_ONLY || profile?.role === "owner") && (
+          <NavLink to="/summary" className="nav-item">
+            <ChartIcon />
+            <span>Summary</span>
+          </NavLink>
+        )}
         {profile?.role === "owner" && (
           <NavLink to="/products" className="nav-item">
             <TagIcon />
@@ -65,6 +72,9 @@ const ExitIcon = () => (
 );
 const CartIcon = () => (
   <Icon><path d="M3 4h2l2.5 11h11L21 7H6.5" /><circle cx="9" cy="19" r="1.5" /><circle cx="17" cy="19" r="1.5" /></Icon>
+);
+const ChartIcon = () => (
+  <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon>
 );
 const BoxIcon = () => (
   <Icon><path d="M3 7l9-4 9 4-9 4-9-4z" /><path d="M3 7v10l9 4 9-4V7M12 11v10" /></Icon>

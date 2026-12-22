@@ -1,11 +1,13 @@
-// Products and prices (owner only). Add a cake, change its 3 prices,
-// rename it, or hide it from the Pre-order and Sell screens.
+// Products and prices (owner only). The list is read-only until you tap
+// Edit on an item; then you can change its 3 prices, rename it, or hide it
+// from the Pre-order and Sell screens.
 // Hiding is used instead of deleting, so old orders keep showing their cake.
 // The database also blocks helpers from changing anything here.
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
 import { useProfile } from "../lib/profile.js";
 import { CUSTOMER_TYPES } from "../lib/constants.js";
+import { peso } from "../lib/dates.js";
 import Layout from "../components/Layout.jsx";
 
 export default function ProductsPage() {
@@ -16,6 +18,7 @@ export default function ProductsPage() {
   const [message, setMessage] = useState(null);
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState("");
+  const [editingId, setEditingId] = useState(null); // the product being edited
 
   useEffect(() => {
     supabase
@@ -57,6 +60,7 @@ export default function ProductsPage() {
       if (error) return setError(error.message);
     }
     setMessage(doneText);
+    setEditingId(null);
     setReload((n) => n + 1);
   }
 
@@ -143,7 +147,12 @@ export default function ProductsPage() {
           <section key={flavor} className="product-group">
             <div className="row center">
               <h2 className="grow">{flavor}</h2>
-              <button className="link-btn" onClick={() => renameFlavor(flavor)}>Rename</button>
+              {/* Renaming the whole flavor only shows while editing one of its items. */}
+              {products.some((p) => p.flavor === flavor && p.id === editingId) && (
+                <button className="link-btn" onClick={() => renameFlavor(flavor)}>
+                  Rename flavor
+                </button>
+              )}
             </div>
             {products
               .filter((p) => p.flavor === flavor && matchesSearch(p))
@@ -155,6 +164,9 @@ export default function ProductsPage() {
                   onSave={savePrices}
                   onToggle={toggle}
                   onRename={renameSize}
+                  editing={editingId === p.id}
+                  onEdit={() => setEditingId(p.id)}
+                  onCancel={() => setEditingId(null)}
                 />
               ))}
           </section>
@@ -166,27 +178,60 @@ export default function ProductsPage() {
 
 // One size of one flavor: its 3 prices, Save (shows once something changed),
 // and Hide/Show.
-function ProductRow({ product, initial, onSave, onToggle, onRename }) {
+// One size of one flavor. Normally just shows its prices with an Edit
+// button. While editing: price boxes, Rename, Hide/Show, Save and Cancel.
+function ProductRow({ product, initial, onSave, onToggle, onRename, editing, onEdit, onCancel }) {
   const [values, setValues] = useState(initial);
   const changed = CUSTOMER_TYPES.some((t) => values[t.value] !== initial[t.value]);
 
+  if (!editing) {
+    return (
+      <div className={`product-row ${product.active ? "" : "hidden-product"}`}>
+        <div className="row center">
+          <span className="size-name grow">{product.size}</span>
+          {!product.active && <span className="badge cancelled">Hidden</span>}
+          <button className="ghost-btn small" onClick={onEdit}>
+            Edit
+          </button>
+        </div>
+        <div className="price-view">
+          {CUSTOMER_TYPES.map((t) => (
+            <span key={t.value}>
+              <span className="muted small">{t.label}</span>
+              <b>{initial[t.value] === "" ? "–" : peso(Number(initial[t.value]))}</b>
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`product-row ${product.active ? "" : "hidden-product"}`}>
+    <div className="product-row editing">
       <div className="row center">
-        <button className="size-name grow" onClick={() => onRename(product)} title="Tap to rename">
-          {product.size}
+        <span className="size-name grow">{product.size}</span>
+        <button className="link-btn" onClick={() => onRename(product)}>
+          Rename
         </button>
-        {!product.active && <span className="badge cancelled">Hidden</span>}
         <button className="ghost-btn small" onClick={() => onToggle(product)}>
           {product.active ? "Hide" : "Show"}
         </button>
       </div>
       <PriceInputs values={values} onChange={setValues} />
-      {changed && (
-        <button className="big-btn primary" onClick={() => onSave(product, values)}>
-          Save prices
+      <div className="row">
+        <button
+          className="big-btn outline"
+          onClick={() => {
+            setValues(initial);
+            onCancel();
+          }}
+        >
+          Cancel
         </button>
-      )}
+        <button className="big-btn primary" disabled={!changed} onClick={() => onSave(product, values)}>
+          Save
+        </button>
+      </div>
     </div>
   );
 }

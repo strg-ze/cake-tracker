@@ -53,3 +53,37 @@ export function monthRange(day) {
 export function monthName(day) {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" });
 }
+
+/** Start (inclusive) and end (exclusive) of the day / week / month that
+ *  contains `day`. Weeks run Monday to Sunday.
+ *  periodRange("week", "2026-12-24") -> ["2026-12-21", "2026-12-28"] */
+export function periodRange(kind, day) {
+  if (kind === "day") return [day, addDays(day, 1)];
+  if (kind === "week") {
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+    const monday = addDays(day, -((weekday + 6) % 7));
+    return [monday, addDays(monday, 7)];
+  }
+  return monthRange(day);
+}
+
+/** Move to the previous (-1) or next (+1) day / week / month. */
+export function shiftPeriod(kind, day, n) {
+  if (kind === "day") return addDays(day, n);
+  if (kind === "week") return addDays(day, 7 * n);
+  const d = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "Tue, Dec 22" / "Dec 21 – Dec 27" / "December 2026" */
+export function periodLabel(kind, day) {
+  const [from, to] = periodRange(kind, day);
+  if (kind === "day") return dayLabel(from);
+  if (kind === "week") {
+    const short = (d) =>
+      new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+    return `${short(from)} – ${short(addDays(to, -1))}`;
+  }
+  return new Date(`${from}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+}
